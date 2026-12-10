@@ -51,14 +51,16 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.game.LudoEngine
 import com.example.game.PlayerColor
+import com.example.ui.LudoUiState
 import com.example.ui.components.CustomizePlayersDialog
-import com.example.ui.components.DiceControlBar
 import com.example.ui.components.GameRulesDialog
 import com.example.ui.components.HistoryAndAccountDialog
 import com.example.ui.components.LudoBoardView
-import com.example.ui.components.PlayerPanelsPair
+import com.example.ui.components.PlayerRollDock
 import com.example.ui.components.RestartConfirmationDialog
+import com.example.ui.components.RollHistoryStrip
 import com.example.ui.components.SoundSettingsDialog
 import com.example.ui.components.WinnerCelebrationOverlay
 import com.example.ui.theme.NightBg
@@ -80,6 +82,7 @@ fun LudoGameScreen(
     var showRules by remember { mutableStateOf(false) }
     var showRestartConfirm by remember { mutableStateOf(false) }
     var showAccountHistory by remember { mutableStateOf(false) }
+    var rollHistoryExpanded by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     DisposableEffect(state.isFullscreen) {
@@ -178,35 +181,20 @@ fun LudoGameScreen(
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
                         ) {
-                            PlayerPanelsPair(
-                                leftPlayer = PlayerColor.RED,
-                                rightPlayer = PlayerColor.BLUE,
-                                tokens = state.tokens,
-                                currentPlayer = state.currentPlayer,
-                                playerNames = state.playerNames,
-                                onTestVoice = viewModel::testPlayerVoice
+                            PlayerDockForColor(
+                                player = PlayerColor.RED,
+                                state = state,
+                                viewModel = viewModel
                             )
-                            PlayerPanelsPair(
-                                leftPlayer = PlayerColor.YELLOW,
-                                rightPlayer = PlayerColor.GREEN,
-                                tokens = state.tokens,
-                                currentPlayer = state.currentPlayer,
-                                playerNames = state.playerNames,
-                                onTestVoice = viewModel::testPlayerVoice
+                            RollHistoryStrip(
+                                messages = state.activityMessages,
+                                expanded = rollHistoryExpanded,
+                                onToggleExpand = { rollHistoryExpanded = !rollHistoryExpanded }
                             )
-                            DiceControlBar(
-                                currentPlayer = state.currentPlayer,
-                                currentPlayerName = state.playerNames.getOrElse(state.currentPlayer.index) { state.currentPlayer.defaultName },
-                                diceValue = state.diceValue,
-                                displayDiceValue = state.displayDiceValue,
-                                isDiceRolling = state.isDiceRolling,
-                                hasRolled = state.hasRolled,
-                                isTokenAnimating = state.isTokenAnimating,
-                                voiceEnabled = state.voiceEnabled,
-                                activityMessage = state.activityMessages.firstOrNull() ?: "",
-                                activeVoiceLabel = state.activeVoiceLabel,
-                                onToggleVoice = { viewModel.setVoiceEnabled(!state.voiceEnabled) },
-                                onRollDice = viewModel::rollDice
+                            PlayerDockForColor(
+                                player = PlayerColor.GREEN,
+                                state = state,
+                                viewModel = viewModel
                             )
                         }
                     }
@@ -220,13 +208,11 @@ fun LudoGameScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        PlayerPanelsPair(
-                            leftPlayer = PlayerColor.RED,
-                            rightPlayer = PlayerColor.BLUE,
-                            tokens = state.tokens,
-                            currentPlayer = state.currentPlayer,
-                            playerNames = state.playerNames,
-                            onTestVoice = viewModel::testPlayerVoice
+                        // UP: Red Player Roll + Desc Dock
+                        PlayerDockForColor(
+                            player = PlayerColor.RED,
+                            state = state,
+                            viewModel = viewModel
                         )
 
                         LudoBoardView(
@@ -236,31 +222,20 @@ fun LudoGameScreen(
                             onTokenSelected = viewModel::selectToken,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .widthIn(max = 480.dp)
+                                .widthIn(max = 460.dp)
                         )
 
-                        PlayerPanelsPair(
-                            leftPlayer = PlayerColor.YELLOW,
-                            rightPlayer = PlayerColor.GREEN,
-                            tokens = state.tokens,
-                            currentPlayer = state.currentPlayer,
-                            playerNames = state.playerNames,
-                            onTestVoice = viewModel::testPlayerVoice
+                        // DOWN: Green Player Roll + Desc Dock
+                        PlayerDockForColor(
+                            player = PlayerColor.GREEN,
+                            state = state,
+                            viewModel = viewModel
                         )
 
-                        DiceControlBar(
-                            currentPlayer = state.currentPlayer,
-                            currentPlayerName = state.playerNames.getOrElse(state.currentPlayer.index) { state.currentPlayer.defaultName },
-                            diceValue = state.diceValue,
-                            displayDiceValue = state.displayDiceValue,
-                            isDiceRolling = state.isDiceRolling,
-                            hasRolled = state.hasRolled,
-                            isTokenAnimating = state.isTokenAnimating,
-                            voiceEnabled = state.voiceEnabled,
-                            activityMessage = state.activityMessages.firstOrNull() ?: "",
-                            activeVoiceLabel = state.activeVoiceLabel,
-                            onToggleVoice = { viewModel.setVoiceEnabled(!state.voiceEnabled) },
-                            onRollDice = viewModel::rollDice
+                        RollHistoryStrip(
+                            messages = state.activityMessages,
+                            expanded = rollHistoryExpanded,
+                            onToggleExpand = { rollHistoryExpanded = !rollHistoryExpanded }
                         )
 
                         Spacer(Modifier.height(2.dp))
@@ -419,4 +394,41 @@ private fun TopGameHeader(
             }
         }
     }
+}
+
+@Composable
+private fun PlayerDockForColor(
+    player: PlayerColor,
+    state: LudoUiState,
+    viewModel: LudoViewModel
+) {
+    val isCurrentTurn = state.currentPlayer == player
+    val playerName = state.playerNames.getOrElse(player.index) { player.defaultName }
+    val diceValue = when {
+        isCurrentTurn && state.hasRolled && state.diceValue in 1..6 -> state.diceValue
+        isCurrentTurn -> state.displayDiceValue
+        else -> state.lastDiceByPlayer[player] ?: 1
+    }
+    val description = if (isCurrentTurn) {
+        state.activityMessages.firstOrNull() ?: state.lastDescByPlayer[player] ?: ""
+    } else {
+        state.lastDescByPlayer[player] ?: "Waiting for turn."
+    }
+
+    PlayerRollDock(
+        player = player,
+        playerName = playerName,
+        finishedCount = LudoEngine.finishedCount(state.tokens, player),
+        isCurrentTurn = isCurrentTurn,
+        diceValue = diceValue,
+        isDiceRolling = state.isDiceRolling,
+        hasRolled = state.hasRolled,
+        isTokenAnimating = state.isTokenAnimating,
+        description = description,
+        activeVoiceLabel = state.activeVoiceLabel,
+        voiceEnabled = state.voiceEnabled,
+        onTestVoice = { viewModel.testPlayerVoice(player) },
+        onToggleVoice = { viewModel.setVoiceEnabled(!state.voiceEnabled) },
+        onRollDice = viewModel::rollDice
+    )
 }

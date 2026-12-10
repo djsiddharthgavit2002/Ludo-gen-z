@@ -27,7 +27,7 @@ data class MoveResult(
 object LudoEngine {
 
     fun createInitialTokens(): List<TokenState> {
-        return PlayerColor.entries.flatMap { color ->
+        return PlayerColor.ACTIVE_PLAYERS.flatMap { color ->
             (0 until 4).map { localIdx ->
                 TokenState(
                     id = color.index * 4 + localIdx,
@@ -105,7 +105,7 @@ object LudoEngine {
         val hasWon = updatedTokens.count { it.owner == currentPlayer && it.isFinished } == 4
         val winner = if (hasWon) currentPlayer else null
         val extraTurn = winner == null && diceValue == 6
-        val nextPlayer = if (extraTurn || winner != null) currentPlayer else currentPlayer.nextClockwise()
+        val nextPlayer = if (extraTurn || winner != null) currentPlayer else currentPlayer.nextActive()
 
         val voiceEvent = when {
             winner != null -> VoiceEvent.WON_GAME

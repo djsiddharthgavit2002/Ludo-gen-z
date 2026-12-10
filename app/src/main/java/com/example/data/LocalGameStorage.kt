@@ -21,8 +21,8 @@ data class LocalMatchSnapshot(
 ) {
     fun toTokenStates(): List<TokenState> {
         val base = LudoEngine.createInitialTokens()
-        return base.mapIndexed { idx, token ->
-            token.copy(step = tokenSteps.getOrElse(idx) { -1 }.coerceIn(-1, 56))
+        return base.map { token ->
+            token.copy(step = tokenSteps.getOrElse(token.id) { -1 }.coerceIn(-1, 56))
         }
     }
 }

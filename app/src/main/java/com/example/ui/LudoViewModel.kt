@@ -48,6 +48,14 @@ data class LudoUiState(
     val voiceVolume: Float = 0.85f,
     val isFullscreen: Boolean = false,
     val activityMessages: List<String> = listOf("Red rolls first! Tap Roll Dice to start."),
+    val lastDiceByPlayer: Map<PlayerColor, Int> = mapOf(
+        PlayerColor.RED to 1,
+        PlayerColor.GREEN to 1
+    ),
+    val lastDescByPlayer: Map<PlayerColor, String> = mapOf(
+        PlayerColor.RED to "Red rolls first! Tap Roll Dice.",
+        PlayerColor.GREEN to "Waiting for Red's turn."
+    ),
     val activeVoiceLabel: String? = null,
     val cloudSyncError: String? = null
 )
@@ -88,8 +96,9 @@ class LudoViewModel(
     private fun loadInitialState(): LudoUiState {
         val local = localStorage.loadSnapshot(currentUserId) ?: return LudoUiState()
         val tokens = local.toTokenStates()
-        val current = PlayerColor.fromIndex(local.currentPlayerIndex)
-        val winner = if (local.winnerIndex in 0..3) PlayerColor.fromIndex(local.winnerIndex) else null
+        val current = PlayerColor.fromActiveIndex(local.currentPlayerIndex)
+        val rawWinner = if (local.winnerIndex in 0..3) PlayerColor.fromIndex(local.winnerIndex) else null
+        val winner = if (rawWinner in PlayerColor.ACTIVE_PLAYERS) rawWinner else null
         val movable = if (local.hasRolled && local.diceValue in 1..6 && winner == null) {
             LudoEngine.getMovableTokenIds(tokens, current, local.diceValue)
         } else {
@@ -101,11 +110,14 @@ class LudoViewModel(
             movable.isNotEmpty() -> "$activeName rolled ${local.diceValue}. Select a highlighted token."
             else -> "Resumed match — $activeName's turn to roll!"
         }
+        val other = current.nextActive()
+        val otherName = local.playerNames.getOrElse(other.index) { other.defaultName }
+        val lastDice = if (local.diceValue in 1..6) local.diceValue else 1
         return LudoUiState(
             tokens = tokens,
             currentPlayer = current,
             diceValue = local.diceValue,
-            displayDiceValue = if (local.diceValue in 1..6) local.diceValue else 1,
+            displayDiceValue = lastDice,
             hasRolled = local.hasRolled && movable.isNotEmpty(),
             movableTokenIds = movable,
             winner = winner,
@@ -113,7 +125,16 @@ class LudoViewModel(
             playerNames = local.playerNames,
             voiceEnabled = local.voiceEnabled,
             voiceVolume = local.voiceVolume,
-            activityMessages = listOf(initialMessage)
+            activityMessages = listOf(initialMessage),
+            lastDiceByPlayer = mapOf(current to lastDice, other to 1),
+            lastDescByPlayer = mapOf(
+                current to initialMessage,
+                other to if (winner != null) {
+                    if (winner == other) "Winner!" else "$otherName finished ${LudoEngine.finishedCount(tokens, other)}/4"
+                } else {
+                    "Waiting for $activeName's turn."
+                }
+            )
         )
     }
 
@@ -139,19 +160,23 @@ class LudoViewModel(
                     )
                     localStorage.saveSnapshot(currentUserId, localSnap)
                     val restoredTokens = localSnap.toTokenStates()
-                    val player = PlayerColor.fromIndex(localSnap.currentPlayerIndex)
-                    val winner = if (localSnap.winnerIndex in 0..3) PlayerColor.fromIndex(localSnap.winnerIndex) else null
+                    val player = PlayerColor.fromActiveIndex(localSnap.currentPlayerIndex)
+                    val rawWinner = if (localSnap.winnerIndex in 0..3) PlayerColor.fromIndex(localSnap.winnerIndex) else null
+                    val winner = if (rawWinner in PlayerColor.ACTIVE_PLAYERS) rawWinner else null
                     val movable = if (localSnap.hasRolled && localSnap.diceValue in 1..6 && winner == null) {
                         LudoEngine.getMovableTokenIds(restoredTokens, player, localSnap.diceValue)
                     } else {
                         emptySet()
                     }
+                    val other = player.nextActive()
+                    val syncMsg = "Cloud save synced — ${sanitizedNames[player.index]}'s turn!"
+                    val lastDice = if (localSnap.diceValue in 1..6) localSnap.diceValue else 1
                     _uiState.update {
                         it.copy(
                             tokens = restoredTokens,
                             currentPlayer = player,
                             diceValue = localSnap.diceValue,
-                            displayDiceValue = if (localSnap.diceValue in 1..6) localSnap.diceValue else 1,
+                            displayDiceValue = lastDice,
                             hasRolled = localSnap.hasRolled && movable.isNotEmpty(),
                             movableTokenIds = movable,
                             winner = winner,
@@ -159,7 +184,12 @@ class LudoViewModel(
                             playerNames = sanitizedNames,
                             voiceEnabled = localSnap.voiceEnabled,
                             voiceVolume = localSnap.voiceVolume,
-                            activityMessages = listOf("Cloud save synced — ${sanitizedNames[player.index]}'s turn!")
+                            activityMessages = listOf(syncMsg),
+                            lastDiceByPlayer = mapOf(player to lastDice, other to 1),
+                            lastDescByPlayer = mapOf(
+                                player to syncMsg,
+                                other to "Waiting for ${sanitizedNames[player.index]}'s turn."
+                            )
                         )
                     }
                 }
@@ -202,20 +232,26 @@ class LudoViewModel(
                         displayDiceValue = rolled,
                         hasRolled = true,
                         movableTokenIds = emptySet(),
-                        activityMessages = (listOf(passMessage) + it.activityMessages).take(6)
+                        activityMessages = (listOf(passMessage) + it.activityMessages).take(6),
+                        lastDiceByPlayer = it.lastDiceByPlayer + (activePlayer to rolled),
+                        lastDescByPlayer = it.lastDescByPlayer + (activePlayer to "Rolled $rolled — no legal moves.")
                     )
                 }
                 if (animateTiming) delay(850L)
 
-                val next = activePlayer.nextClockwise()
+                val next = activePlayer.nextActive()
                 val nextName = _uiState.value.playerNames.getOrElse(next.index) { next.defaultName }
+                val nextTurnMsg = "$nextName's turn to roll!"
                 _uiState.update {
                     it.copy(
                         currentPlayer = next,
                         diceValue = 0,
                         hasRolled = false,
                         turnCount = it.turnCount + 1,
-                        activityMessages = (listOf("$nextName's turn to roll!") + it.activityMessages).take(6)
+                        activityMessages = (listOf(nextTurnMsg) + it.activityMessages).take(6),
+                        lastDescByPlayer = it.lastDescByPlayer +
+                            (activePlayer to "Last: Rolled $rolled (no move)") +
+                            (next to "$nextName's turn! Tap Roll Dice.")
                     )
                 }
                 persistCurrentState()
@@ -232,7 +268,9 @@ class LudoViewModel(
                         displayDiceValue = rolled,
                         hasRolled = true,
                         movableTokenIds = movable,
-                        activityMessages = (listOf(rollMsg) + it.activityMessages).take(6)
+                        activityMessages = (listOf(rollMsg) + it.activityMessages).take(6),
+                        lastDiceByPlayer = it.lastDiceByPlayer + (activePlayer to rolled),
+                        lastDescByPlayer = it.lastDescByPlayer + (activePlayer to rollMsg)
                     )
                 }
                 persistCurrentState()
@@ -278,6 +316,14 @@ class LudoViewModel(
             }
 
             _uiState.update { state ->
+                val nextName = state.playerNames.getOrElse(result.nextPlayer.index) { result.nextPlayer.defaultName }
+                val updatedDescs = buildMap {
+                    putAll(state.lastDescByPlayer)
+                    put(movingPlayer, result.activityMessage)
+                    if (result.winner == null && !result.extraTurnGranted) {
+                        put(result.nextPlayer, "$nextName's turn! Tap Roll Dice.")
+                    }
+                }
                 state.copy(
                     tokens = result.updatedTokens,
                     currentPlayer = result.nextPlayer,
@@ -287,7 +333,8 @@ class LudoViewModel(
                     movableTokenIds = emptySet(),
                     winner = result.winner,
                     turnCount = state.turnCount + 1,
-                    activityMessages = (listOf(result.activityMessage) + state.activityMessages).take(6)
+                    activityMessages = (listOf(result.activityMessage) + state.activityMessages).take(6),
+                    lastDescByPlayer = updatedDescs
                 )
             }
 
@@ -326,7 +373,12 @@ class LudoViewModel(
                 winner = null,
                 turnCount = 0,
                 activeVoiceLabel = null,
-                activityMessages = listOf("New game started! $redName rolls first.")
+                activityMessages = listOf("New game started! $redName rolls first."),
+                lastDiceByPlayer = mapOf(PlayerColor.RED to 1, PlayerColor.GREEN to 1),
+                lastDescByPlayer = mapOf(
+                    PlayerColor.RED to "$redName rolls first! Tap Roll Dice.",
+                    PlayerColor.GREEN to "Waiting for $redName's turn."
+                )
             )
         }
         persistCurrentState()
@@ -395,13 +447,15 @@ class LudoViewModel(
 
     private fun persistCurrentState() {
         val state = _uiState.value
+        val stepsById = state.tokens.associateBy({ it.id }, { it.step })
+        val allTokenSteps = List(16) { id -> stepsById[id] ?: -1 }
         val localSnap = LocalMatchSnapshot(
             currentPlayerIndex = state.currentPlayer.index,
             diceValue = state.diceValue,
             hasRolled = state.hasRolled,
             winnerIndex = state.winner?.index ?: -1,
             turnCount = state.turnCount,
-            tokenSteps = state.tokens.sortedBy { it.id }.map { it.step },
+            tokenSteps = allTokenSteps,
             playerNames = state.playerNames,
             voiceEnabled = state.voiceEnabled,
             voiceVolume = state.voiceVolume

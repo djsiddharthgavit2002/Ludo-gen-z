@@ -22,15 +22,20 @@ enum class PlayerColor(
     val darkColor: Color,
     val softColor: Color
 ) {
-    RED(0, "Red", "anime-ahh.mp3", RedPrimary, RedDark, RedSoft),
-    BLUE(1, "Blue", "faaaa.mp3", BluePrimary, BlueDark, BlueSoft),
-    GREEN(2, "Green", "sheru-bhai.mp3", GreenPrimary, GreenDark, GreenSoft),
-    YELLOW(3, "Yellow", "raja-gujjar.mp3", YellowPrimary, YellowDark, YellowSoft);
+    RED(0, "Red", "tudum-tedev.mp3", RedPrimary, RedDark, RedSoft),
+    BLUE(1, "Blue", "tudum-tedev.mp3", BluePrimary, BlueDark, BlueSoft),
+    GREEN(2, "Green", "teri-gand-mari.mp3", GreenPrimary, GreenDark, GreenSoft),
+    YELLOW(3, "Yellow", "teri-gand-mari.mp3", YellowPrimary, YellowDark, YellowSoft);
 
-    fun nextClockwise(): PlayerColor = entries[(index + 1) % entries.size]
+    fun nextActive(): PlayerColor = if (this == RED) GREEN else RED
 
     companion object {
+        val ACTIVE_PLAYERS: List<PlayerColor> = listOf(RED, GREEN)
+
         fun fromIndex(index: Int): PlayerColor = entries.getOrElse(index) { RED }
+
+        fun fromActiveIndex(index: Int): PlayerColor =
+            if (index == GREEN.index) GREEN else RED
     }
 }
 

@@ -362,10 +362,11 @@ private fun DrawScope.drawCornerHomeYards(
         val (originCol, originRow) = yardOrigin.getValue(color)
         val yardTopLeft = Offset(originCol * cell, originRow * cell)
         val yardSize = Size(6f * cell, 6f * cell)
+        val isPlayerEnabled = color in PlayerColor.ACTIVE_PLAYERS
         val isActive = color == currentPlayer
 
         drawRect(
-            color = color.primaryColor,
+            color = if (isPlayerEnabled) color.primaryColor else color.softColor.copy(alpha = 0.88f),
             topLeft = yardTopLeft,
             size = yardSize
         )
@@ -380,31 +381,33 @@ private fun DrawScope.drawCornerHomeYards(
             )
         }
 
-        // Inner white card inside the 6x6 home area
+        // Inner card inside the 6x6 home area
         val inset = cell * 0.85f
         val innerTopLeft = Offset(yardTopLeft.x + inset, yardTopLeft.y + inset)
         val innerSize = Size(6f * cell - inset * 2, 6f * cell - inset * 2)
         drawRoundRect(
-            color = BoardHomeInner,
+            color = if (isPlayerEnabled) BoardHomeInner else BoardHomeInner.copy(alpha = 0.22f),
             topLeft = innerTopLeft,
             size = innerSize,
             cornerRadius = CornerRadius(cell * 0.65f, cell * 0.65f)
         )
 
-        // 4 circular token sockets
-        LudoBoardGeometry.HOME_YARD_CENTERS.getValue(color).forEach { (gx, gy) ->
-            val slotCenter = Offset(gx * cell, gy * cell)
-            drawCircle(
-                color = color.primaryColor.copy(alpha = 0.22f),
-                radius = cell * 0.56f,
-                center = slotCenter
-            )
-            drawCircle(
-                color = color.primaryColor,
-                radius = cell * 0.56f,
-                center = slotCenter,
-                style = Stroke(width = cell * 0.08f)
-            )
+        // 4 circular token sockets for active players only
+        if (isPlayerEnabled) {
+            LudoBoardGeometry.HOME_YARD_CENTERS.getValue(color).forEach { (gx, gy) ->
+                val slotCenter = Offset(gx * cell, gy * cell)
+                drawCircle(
+                    color = color.primaryColor.copy(alpha = 0.22f),
+                    radius = cell * 0.56f,
+                    center = slotCenter
+                )
+                drawCircle(
+                    color = color.primaryColor,
+                    radius = cell * 0.56f,
+                    center = slotCenter,
+                    style = Stroke(width = cell * 0.08f)
+                )
+            }
         }
     }
 }

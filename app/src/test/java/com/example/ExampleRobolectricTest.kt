@@ -31,15 +31,13 @@ class ExampleRobolectricTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun `app name matches Voice Ludo and audio resources map to 4 uploaded mp3s`() {
+    fun `app name matches Voice Ludo and audio resources map to 2 uploaded mp3s`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertEquals("Voice Ludo", context.getString(R.string.app_name))
 
         val audioManager = VoiceAudioManager(context)
-        assertEquals(R.raw.anime_ahh, audioManager.rawResForPlayer(PlayerColor.RED))
-        assertEquals(R.raw.faaaa, audioManager.rawResForPlayer(PlayerColor.BLUE))
-        assertEquals(R.raw.sheru_bhai, audioManager.rawResForPlayer(PlayerColor.GREEN))
-        assertEquals(R.raw.raja_gujjar, audioManager.rawResForPlayer(PlayerColor.YELLOW))
+        assertEquals(R.raw.tudum_tedev, audioManager.rawResForPlayer(PlayerColor.RED))
+        assertEquals(R.raw.teri_gand_mari, audioManager.rawResForPlayer(PlayerColor.GREEN))
     }
 
     @Test

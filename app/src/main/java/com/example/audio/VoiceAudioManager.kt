@@ -12,10 +12,10 @@ class VoiceAudioManager(context: Context) {
     private val lock = Any()
 
     fun rawResForPlayer(player: PlayerColor): Int = when (player) {
-        PlayerColor.RED -> R.raw.anime_ahh
-        PlayerColor.BLUE -> R.raw.faaaa
-        PlayerColor.GREEN -> R.raw.sheru_bhai
-        PlayerColor.YELLOW -> R.raw.raja_gujjar
+        PlayerColor.RED -> R.raw.tudum_tedev
+        PlayerColor.GREEN -> R.raw.teri_gand_mari
+        PlayerColor.BLUE -> R.raw.tudum_tedev
+        PlayerColor.YELLOW -> R.raw.teri_gand_mari
     }
 
     /**

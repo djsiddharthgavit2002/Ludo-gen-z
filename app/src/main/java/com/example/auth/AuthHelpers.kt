@@ -241,15 +241,15 @@ fun AuthScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 4-color pawn dots + dice hero badge
+                // 2-player pawn dots + dice hero badge
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    PlayerColor.entries.forEach { color ->
+                    PlayerColor.ACTIVE_PLAYERS.forEach { color ->
                         Box(
                             modifier = Modifier
-                                .size(22.dp)
+                                .size(24.dp)
                                 .clip(CircleShape)
                                 .background(color.primaryColor)
                                 .border(2.dp, Color.White.copy(alpha = 0.8f), CircleShape)
@@ -280,7 +280,7 @@ fun AuthScreen(
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "4-Player Pass & Play with Hilarious Player Voices",
+                    text = "2-Player Pass & Play with Hilarious Player Voices",
                     style = MaterialTheme.typography.bodyLarge,
                     color = TextSecondary,
                     textAlign = TextAlign.Center
@@ -298,7 +298,7 @@ fun AuthScreen(
                     FeatureRow(
                         icon = Icons.Rounded.Groups,
                         tint = PlayerColor.GREEN.primaryColor,
-                        text = "100% Human Pass & Play (Red, Blue, Green, Yellow)"
+                        text = "100% Human 2-Player Pass & Play (Red vs Green)"
                     )
                     FeatureRow(
                         icon = Icons.Rounded.VolumeUp,

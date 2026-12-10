@@ -196,7 +196,7 @@ fun SoundSettingsDialog(
                     color = TextPrimary
                 )
 
-                PlayerColor.entries.forEach { player ->
+                PlayerColor.ACTIVE_PLAYERS.forEach { player ->
                     val name = playerNames.getOrElse(player.index) { player.defaultName }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
@@ -263,10 +263,8 @@ fun CustomizePlayersDialog(
 ) {
     val editableNames = remember(currentNames) {
         mutableStateListOf(
-            currentNames.getOrElse(0) { PlayerColor.RED.defaultName },
-            currentNames.getOrElse(1) { PlayerColor.BLUE.defaultName },
-            currentNames.getOrElse(2) { PlayerColor.GREEN.defaultName },
-            currentNames.getOrElse(3) { PlayerColor.YELLOW.defaultName }
+            currentNames.getOrElse(PlayerColor.RED.index) { PlayerColor.RED.defaultName },
+            currentNames.getOrElse(PlayerColor.GREEN.index) { PlayerColor.GREEN.defaultName }
         )
     }
 
@@ -285,21 +283,21 @@ fun CustomizePlayersDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Customize 4 Human Players", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                Text("Customize 2 Human Players", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
                 Text(
-                    "All 4 players play manually in clockwise order on this device.",
+                    "Both players play manually in alternating turns on this device.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
 
-                PlayerColor.entries.forEachIndexed { idx, player ->
+                PlayerColor.ACTIVE_PLAYERS.forEachIndexed { activeIdx, player ->
                     OutlinedTextField(
-                        value = editableNames[idx],
+                        value = editableNames[activeIdx],
                         onValueChange = { input ->
-                            if (input.length <= 20) editableNames[idx] = input
+                            if (input.length <= 20) editableNames[activeIdx] = input
                         },
                         singleLine = true,
-                        label = { Text("${player.defaultName} Player (${player.voiceClipTitle})") },
+                        label = { Text("Player ${activeIdx + 1}: ${player.defaultName} (${player.voiceClipTitle})") },
                         leadingIcon = {
                             Box(
                                 modifier = Modifier
@@ -320,8 +318,8 @@ fun CustomizePlayersDialog(
                 ) {
                     OutlinedButton(
                         onClick = {
-                            PlayerColor.entries.forEachIndexed { idx, p ->
-                                editableNames[idx] = p.defaultName
+                            PlayerColor.ACTIVE_PLAYERS.forEachIndexed { activeIdx, p ->
+                                editableNames[activeIdx] = p.defaultName
                             }
                         },
                         modifier = Modifier.weight(1f).height(48.dp),
@@ -331,7 +329,13 @@ fun CustomizePlayersDialog(
                     }
                     Button(
                         onClick = {
-                            onSave(editableNames.toList())
+                            val updated = listOf(
+                                editableNames[0],
+                                currentNames.getOrElse(PlayerColor.BLUE.index) { PlayerColor.BLUE.defaultName },
+                                editableNames[1],
+                                currentNames.getOrElse(PlayerColor.YELLOW.index) { PlayerColor.YELLOW.defaultName }
+                            )
+                            onSave(updated)
                             onDismiss()
                         },
                         modifier = Modifier
@@ -377,14 +381,14 @@ fun GameRulesDialog(onDismiss: () -> Unit) {
                 }
 
                 val rules = listOf(
-                    "4 Human Players Only" to "Red, Blue, Green, and Yellow take manual turns in clockwise order. Zero AI or bots.",
+                    "2 Human Players Only" to "Red and Green play manually in alternating turns on opposite corners. Zero AI or bots.",
                     "Rolling 6 to Exit Home" to "Roll a 6 to bring a pawn out of your Home Yard onto your colored Start square.",
                     "Extra Turn on 6" to "Rolling a 6 gives you a bonus roll after moving a token.",
                     "Manual Token Selection" to "Highlighted pawns are legal moves. Tap the exact pawn you want to advance.",
-                    "Safe & Star Squares" to "All 4 colored Start cells and 4 Star cells are safe — pawns there cannot be captured.",
-                    "Captures" to "Landing on an opponent's pawn on a non-safe cell sends it back to their Home Yard!",
+                    "Safe & Star Squares" to "Colored Start cells and 4 Star cells are safe — pawns there cannot be captured.",
+                    "Captures" to "Landing on your opponent's pawn on a non-safe cell sends it back to their Home Yard!",
                     "Exact Finish Roll" to "Travel 52 outer cells + 5 colored home-stretch cells, then land in the Center Finish with an exact dice roll. First player to finish all 4 pawns wins!",
-                    "Funny Voices" to "Each player plays their custom MP3 voice on dice rolls, rolling 6, captures, reaching Home, and winning!"
+                    "Funny Voices" to "Red plays tudum-tedev.mp3 and Green plays teri-gand-mari.mp3 on dice rolls, rolling 6, captures, reaching Home, and winning!"
                 )
 
                 rules.forEach { (title, desc) ->
@@ -423,7 +427,7 @@ fun RestartConfirmationDialog(
         titleContentColor = TextPrimary,
         textContentColor = TextSecondary,
         title = { Text("Start New Game?", style = MaterialTheme.typography.titleLarge) },
-        text = { Text("This will reset all 16 tokens back to their Home Yards and begin a fresh 4-player match.") },
+        text = { Text("This will reset all 8 tokens back to their Home Yards and begin a fresh 2-player match.") },
         confirmButton = {
             Button(
                 onClick = {
@@ -531,7 +535,7 @@ fun HistoryAndAccountDialog(
                                 color = NightSurfaceElevated
                             ) {
                                 Text(
-                                    text = "No completed matches saved yet. Finish a 4-player game to record your first champion!",
+                                    text = "No completed matches saved yet. Finish a 2-player game to record your first champion!",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = TextSecondary,
                                     modifier = Modifier.padding(14.dp)
@@ -544,6 +548,10 @@ fun HistoryAndAccountDialog(
                             ) {
                                 items(historyState.data, key = { it.id }) { item ->
                                     val winColor = PlayerColor.fromIndex(item.winnerIndex.toInt())
+                                    val versusLabel = listOfNotNull(
+                                        item.playerNames.getOrNull(PlayerColor.RED.index),
+                                        item.playerNames.getOrNull(PlayerColor.GREEN.index)
+                                    ).joinToString(" vs ")
                                     Surface(
                                         shape = RoundedCornerShape(14.dp),
                                         color = NightSurfaceElevated,
@@ -573,7 +581,7 @@ fun HistoryAndAccountDialog(
                                                         color = TextPrimary
                                                     )
                                                     Text(
-                                                        text = "${item.turnCount} turns • ${item.playerNames.joinToString(", ")}",
+                                                        text = "${item.turnCount} turns • $versusLabel",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = TextSecondary
                                                     )
@@ -621,9 +629,8 @@ fun WinnerCelebrationOverlay(
     val confettiPieces = remember {
         val palette = listOf(
             PlayerColor.RED.primaryColor,
-            PlayerColor.BLUE.primaryColor,
             PlayerColor.GREEN.primaryColor,
-            PlayerColor.YELLOW.primaryColor,
+            GoldAccent,
             Color.White
         )
         List(70) { idx ->
